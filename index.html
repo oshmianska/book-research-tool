@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book Research Assistant</title>
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip/dist/jszip.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px;
+  background: #f3f1eb;
+  color: #303638;
+  font-family: Arial, sans-serif;
+}
+
+main { max-width: 1050px; margin: auto; }
+
+h1 { font-size: 27px; margin-bottom: 5px; }
+h2 { font-size: 19px; margin-top: 0; }
+
+.subtitle { color: #697477; margin-bottom: 25px; }
+
+.panel {
+  background: white;
+  padding: 22px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  font-size: 13px;
+  margin: 13px 0 6px;
+}
+
+input, textarea, select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font: inherit;
+  background: white;
+}
+
+textarea { min-height: 85px; resize: vertical; }
+
+button {
+  background: #536c70;
+  color: white;
+  border: 0;
+  padding: 11px 16px;
+  border-radius: 5px;
+  cursor: pointer;
+  margin: 8px 5px 0 0;
+}
+
+button:hover { background: #354e52; }
+button.secondary { background: #777; }
+button.danger { background: #a34e4e; }
+button:disabled { opacity: .5; cursor: wait; }
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+#coverPreview {
+  max-width: 140px;
+  max-height: 210px;
+  display: block;
+  margin-top: 12px;
+  object-fit: contain;
+}
+
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.result {
+  border: 1px solid #ddd;
+  padding: 12px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.result img {
+  height: 125px;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.book {
+  display: flex;
+  gap: 15px;
+  border-bottom: 1px solid #ddd;
+  padding: 12px 0;
+  align-items: center;
+}
+
+.book img {
+  width: 55px;
+  height: 80px;
+  object-fit: contain;
+}
+
+.book-info { flex: 1; min-width: 0; }
+.book-info small { color: #777; }
+#status { margin-top: 12px; color: #536c70; }
+
+@media(max-width:600px) {
+  body { padding: 12px; }
+  .grid { grid-template-columns: 1fr; }
+  .panel { padding: 15px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+<h1>Book Research Assistant</h1>
+<p class="subtitle">Your personal book discovery and cataloguing tool</p>
+
+<section class="panel">
+<h2>1. Research category</h2>
+<label>Category name</label>
+<input id="category" placeholder="MMromancegayfantasy">
+
+<p><small>Books added below will be assigned to this category.</small></p>
+
+<label>Existing categories</label>
+<select id="categoryList">
+<option value="">Choose a category...</option>
+</select>
+</section>
+
+<section class="panel">
+<h2>2. Add a book</h2>
+
+<label>Goodreads URL</label>
+<input id="url" placeholder="https://www.goodreads.com/book/show/...">
+
+<div class="grid">
+<div>
+<label>Title</label>
+<input id="title" placeholder="Book title">
+</div>
+<div>
+<label>Author</label>
+<input id="author" placeholder="Author name">
+</div>
+</div>
+
+<div class="grid">
+<div>
+<label>Publication year</label>
+<input id="year" type="number" placeholder="2024">
+</div>
+<div>
+<label>ISBN</label>
+<input id="isbn" placeholder="ISBN (optional)">
+</div>
+</div>
+
+<label>Find cover using Google Books</label>
+<button id="searchButton" type="button">Search for book and cover</button>
+<div id="searchResults" class="results"></div>
+
+<label>Or upload a cover manually</label>
+<input id="coverUpload" type="file" accept="image/*">
+<img id="coverPreview" hidden alt="Cover preview">
+
+<label>Tags / genres</label>
+<textarea id="tags" placeholder="MM, Fantasy, Romance, Paranormal..."></textarea>
+
+<label>Review 1</label>
+<textarea id="review1" placeholder="Paste the first review here..."></textarea>
+
+<label>Review 2</label>
+<textarea id="review2" placeholder="Paste the second review here..."></textarea>
+
+<button id="saveButton" type="button">Save book</button>
+<button id="clearButton" type="button" class="secondary">Clear form</button>
+
+<p id="status" role="status"></p>
+</section>
+
+<section class="panel">
+<h2>3. Your collection</h2>
+<p id="count">Loading...</p>
+<input id="filter" placeholder="Filter by title, author or category...">
+<div id="bookList"></div>
+</section>
+
+<section class="panel">
+<h2>4. Export your research</h2>
+<p>All books are included in the master Excel file. Covers can be downloaded separately as a ZIP archive.</p>
+
+<button id="excelButton">Download master Excel</button>
+<button id="zipButton">Download all covers (ZIP)</button>
+<button id="backupButton">Download JSON backup</button>
+
+<label>Restore a JSON backup</label>
+<input id="restoreFile" type="file" accept=".json,application/json">
+
+<p id="exportStatus"></p>
+</section>
+
+</main>
+
+<script>
+const DB_NAME = "BookResearchDatabase";
+const STORE = "books";
+
+let db;
+let selectedCover = null;
+let selectedCoverType = "image/jpeg";
+let searchResults = [];
+
+const $ = id => document.getElementById(id);
+
+function message(text) {
+  $("status").textContent = text;
+}
+
+function exportMessage(text) {
+  $("exportStatus").textContent = text;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE)) {
+        database.createObjectStore(STORE, {keyPath: "id"});
+      }
+    };
+
+    request.onsuccess = () => {
+      db = request.result;
+      resolve(db);
+    };
+
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function getAllBooks() {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE, "readonly")
+      .objectStore(STORE).getAll();
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function saveRecord(book) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE, "readwrite")
+      .objectStore(STORE).put(book);
+
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function deleteRecord(id) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE, "readwrite")
+      .objectStore(STORE).delete(id);
+
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function slug(value) {
+  return value.replace(/[^a-z0-9]/gi, "");
+}
+
+function extension(type) {
+  if (type === "image/png") return "png";
+  if (type === "image/webp") return "webp";
+  return "jpg";
+}
+
+function showPreview(data) {
+  $("coverPreview").src = data;
+  $("coverPreview").hidden = false;
+}
+
+function clearForm() {
+  ["url","title","author","year","isbn","tags","review1","review2"]
+    .forEach(id => $(id).value = "");
+
+  $("coverUpload").value = "";
+  $("searchResults").innerHTML = "";
+  $("coverPreview").hidden = true;
+
+  selectedCover = null;
+  selectedCoverType = "image/jpeg";
+  message("");
+}
+
+async function refresh() {
+  const books = await getAllBooks();
+
+  $("count").textContent = books.length + " books saved";
+
+  const categories = [...new Set(books.map(b => b.category))]
+    .filter(Boolean).sort();
+
+  const previous = $("categoryList").value;
+
+  $("categoryList").innerHTML =
+    '<option value="">Choose a category...</option>';
+
+  categories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    $("categoryList").appendChild(option);
+  });
+
+  $("categoryList").value = previous;
+
+  const filter = $("filter").value.toLowerCase();
+
+  const filtered = books.filter(book =>
+    [book.title, book.author, book.category, book.tags]
+      .join(" ").toLowerCase().includes(filter)
+  );
+
+  $("bookList").innerHTML = "";
+
+  filtered.sort((a,b) => a.title.localeCompare(b.title))
+    .forEach(book => {
+      const item = document.createElement("div");
+      item.className = "book";
+
+      const img = document.createElement("img");
+      if (book.cover) img.src = book.cover;
+      else img.alt = "No cover";
+
+      const info = document.createElement("div");
+      info.className = "book-info";
+
+      const heading = document.createElement("strong");
+      heading.textContent = book.title || "Untitled";
+
+      const details = document.createElement("small");
+      details.textContent =
+        (book.author || "Unknown author") + " · " +
+        (book.year || "Year unknown") + " · " + book.category;
+
+      info.append(heading, document.createElement("br"), details);
+
+      const remove = document.createElement("button");
+      remove.textContent = "Delete";
+      remove.className = "danger";
+      remove.onclick = async () => {
+        if (confirm("Delete this book?")) {
+          await deleteRecord(book.id);
+          await refresh();
+        }
+      };
+
+      const edit = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.className = "secondary";
+      edit.onclick = () => loadBook(book);
+
+      item.append(img, info, edit, remove);
+      $("bookList").appendChild(item);
+    });
+}
+
+function loadBook(book) {
+  $("category").value = book.category || "";
+  $("url").value = book.url || "";
+  $("title").value = book.title || "";
+  $("author").value = book.author || "";
+  $("year").value = book.year || "";
+  $("isbn").value = book.isbn || "";
+  $("tags").value = book.tags || "";
+  $("review1").value = book.review1 || "";
+  $("review2").value = book.review2 || "";
+
+  selectedCover = book.cover || null;
+  selectedCoverType = book.coverType || "image/jpeg";
+
+  if (selectedCover) showPreview(selectedCover);
+  else $("coverPreview").hidden = true;
+
+  $("saveButton").dataset.editId = book.id;
+  message("Editing existing book. Save to update it.");
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+async function searchGoogleBooks() {
+  const title = $("title").value.trim();
+  const author = $("author").value.trim();
+
+  if (!title && !author) {
+    message("Enter a title or author first.");
+    return;
+  }
+
+  const query = [title, author].filter(Boolean).join(" ");
+  const button = $("searchButton");
+
+  button.disabled = true;
+  button.textContent = "Searching...";
+  $("searchResults").innerHTML = "";
+
+  try {
+    const response = await fetch(
+      "https://www.googleapis.com/books/v1/volumes?q=" +
+      encodeURIComponent(query) + "&maxResults=10"
+    );
+
+    if (!response.ok) throw new Error("Search failed");
+
+    const data = await response.json();
+    searchResults = data.items || [];
+
+    if (!searchResults.length) {
+      $("searchResults").textContent = "No books found.";
+      return;
+    }
+
+    searchResults.forEach((item, index) => {
+      const info = item.volumeInfo || {};
+      const card = document.createElement("div");
+      card.className = "result";
+
+      const image = document.createElement("img");
+      image.src = info.imageLinks?.thumbnail || "";
+      image.alt = "Cover";
+
+      const name = document.createElement("strong");
+      name.textContent = info.title || "Unknown title";
+
+      const details = document.createElement("p");
+      details.textContent =
+        (info.authors || []).join(", ") + " · " +
+        (info.publishedDate || "");
+
+      const choose = document.createElement("button");
+      choose.textContent = "Use this book";
+      choose.onclick = () => chooseGoogleBook(index);
+
+      card.append(image, name, details, choose);
+      $("searchResults").appendChild(card);
+    });
+
+  } catch (error) {
+    message("Could not search Google Books. Check your internet connection.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Search for book and cover";
+  }
+}
+
+async function chooseGoogleBook(index) {
+  const info = searchResults[index].volumeInfo || {};
+
+  if (!$("title").value) $("title").value = info.title || "";
+  if (!$("author").value) $("author").value =
+    (info.authors || []).join(", ");
+
+  if (!$("year").value && info.publishedDate) {
+    $("year").value = info.publishedDate.slice(0,4);
+  }
+
+  if (!$("isbn").value && info.industryIdentifiers) {
+    const isbn = info.industryIdentifiers.find(x =>
+      x.type === "ISBN_13"
+    ) || info.industryIdentifiers[0];
+
+    if (isbn) $("isbn").value = isbn.identifier;
+  }
+
+  let imageUrl = info.imageLinks?.thumbnail ||
+                 info.imageLinks?.smallThumbnail;
+
+  if (!imageUrl) {
+    message("This book has no available cover.");
+    return;
+  }
+
+  imageUrl = imageUrl.replace(/^http:/, "https:")
+    .replace("&edge=curl", "");
+
+  try {
+    const response = await fetch(imageUrl);
+    if (!response.ok) throw new Error();
+
+    const blob = await response.blob();
+    selectedCoverType = blob.type || "image/jpeg";
+    selectedCover = await blobToDataURL(blob);
+    showPreview(selectedCover);
+    message("Book information and cover selected.");
+  } catch {
+    selectedCover = null;
+    message("Book information retrieved, but the cover could not be downloaded. Try uploading it manually.");
+  }
+}
+
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+$("coverUpload").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    message("Please select an image file.");
+    return;
+  }
+
+  selectedCoverType = file.type;
+  selectedCover = await blobToDataURL(file);
+  showPreview(selectedCover);
+  message("Cover uploaded.");
+});
+
+$("saveButton").onclick = async () => {
+  const category = $("category").value.trim();
+  const url = $("url").value.trim();
+  const title = $("title").value.trim();
+
+  if (!category || !title) {
+    message("Category and title are required.");
+    return;
+  }
+
+  if (url && !/^https:\/\/(www\.)?goodreads\.com\//i.test(url)) {
+    message("Please enter a valid Goodreads URL.");
+    return;
+  }
+
+  const books = await getAllBooks();
+  const editId = $("saveButton").dataset.editId || null;
+
+  if (url && books.some(b => b.url === url && b.id !== editId)) {
+    message("This Goodreads URL is already in your collection.");
+    return;
+  }
+
+  let coverNumber = editId
+    ? (books.find(b => b.id === editId)?.coverNumber || 1)
+    : books.filter(b => b.category === category).length + 1;
+
+  const prefix = slug(category);
+
+  const book = {
+    id: editId || crypto.randomUUID(),
+    category,
+    url,
+    title,
+    author: $("author").value.trim(),
+    year: $("year").value,
+    isbn: $("isbn").value.trim(),
+    tags: $("tags").value.trim(),
+    review1: $("review1").value.trim(),
+    review2: $("review2").value.trim(),
+    cover: selectedCover,
+    coverType: selectedCoverType,
+    coverNumber,
+    coverFilename: prefix + coverNumber + "." +
+      extension(selectedCoverType),
+    dateAdded: editId
+      ? books.find(b => b.id === editId).dateAdded
+      : new Date().toISOString()
+  };
+
+  try {
+    await saveRecord(book);
+    delete $("saveButton").dataset.editId;
+    clearForm();
+    await refresh();
+    message("Book saved successfully.");
+  } catch {
+    message("Could not save. Your browser storage may be full.");
+  }
+};
+
+$("clearButton").onclick = () => {
+  delete $("saveButton").dataset.editId;
+  clearForm();
+};
+
+$("searchButton").onclick = searchGoogleBooks;
+$("categoryList").onchange = () => {
+  $("category").value = $("categoryList").value;
+};
+$("filter").oninput = refresh;
+
+$("excelButton").onclick = async () => {
+  try {
+    const books = await getAllBooks();
+    if (!books.length) {
+      exportMessage("There are no books to export.");
+      return;
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("All Books");
+
+    sheet.columns = [
+      {header:"Image ID",key:"image",width:32},
+      {header:"Category",key:"category",width:25},
+      {header:"Goodreads URL",key:"url",width:45},
+      {header:"Title",key:"title",width:35},
+      {header:"Author",key:"author",width:25},
+      {header:"Publication Year",key:"year",width:16},
+      {header:"ISBN",key:"isbn",width:18},
+      {header:"Tags",key:"tags",width:35},
+      {header:"Review 1",key:"review1",width:65},
+      {header:"Review 2",key:"review2",width:65},
+      {header:"Cover Filename",key:"coverFilename",width:35}
+    ];
+
+    books.sort((a,b) =>
+      a.category.localeCompare(b.category) ||
+      a.coverNumber - b.coverNumber
+    );
+
+    books.forEach(book => {
+      sheet.addRow({
+        image: book.coverFilename || "",
+        category: book.category,
+        url: book.url,
+        title: book.title,
+        author: book.author,
+        year: book.year,
+        isbn: book.isbn,
+        tags: book.tags,
+        review1: book.review1,
+        review2: book.review2,
+        coverFilename: book.coverFilename
+      });
+    });
+
+    sheet.getRow(1).font = {bold:true};
+    sheet.views = [{state:"frozen", ySplit:1}];
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    downloadFile(buffer, "Master_Book_Research.xlsx",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+    exportMessage("Excel file downloaded.");
+  } catch (error) {
+    exportMessage("Excel export failed: " + error.message);
+  }
+};
+
+$("zipButton").onclick = async () => {
+  try {
+    const books = await getAllBooks();
+    const zip = new JSZip();
+    let count = 0;
+
+    books.forEach(book => {
+      if (!book.cover) return;
+
+      const folder = zip.folder(
+        slug(book.category) + "/covers"
+      );
+
+      const base64 = book.cover.split(",")[1];
+      folder.file(book.coverFilename, base64, {base64:true});
+      count++;
+    });
+
+    if (!count) {
+      exportMessage("No covers available to export.");
+      return;
+    }
+
+    const blob = await zip.generateAsync({type:"blob"});
+    downloadFile(blob, "Book_Covers.zip", "application/zip");
+    exportMessage(count + " covers exported.");
+  } catch (error) {
+    exportMessage("ZIP export failed: " + error.message);
+  }
+};
+
+$("backupButton").onclick = async () => {
+  const books = await getAllBooks();
+  const blob = new Blob(
+    [JSON.stringify(books, null, 2)],
+    {type:"application/json"}
+  );
+
+  downloadFile(blob, "BookResearch_Backup.json", "application/json");
+  exportMessage("Backup downloaded.");
+};
+
+$("restoreFile").onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const books = JSON.parse(await file.text());
+
+    if (!Array.isArray(books) ||
+        !books.every(b => b.id && b.category && b.title)) {
+      throw new Error("Invalid backup format.");
+    }
+
+    if (!confirm("Import " + books.length +
+      " books? Existing records with the same IDs will be replaced.")) {
+      return;
+    }
+
+    for (const book of books) await saveRecord(book);
+
+    await refresh();
+    exportMessage("Backup restored successfully.");
+  } catch (error) {
+    exportMessage("Could not restore backup: " + error.message);
+  }
+
+  event.target.value = "";
+};
+
+function downloadFile(data, filename, type) {
+  const blob = data instanceof Blob
+    ? data
+    : new Blob([data], {type});
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+(async function init() {
+  try {
+    await openDatabase();
+    await refresh();
+    message("Ready. Your local collection is available.");
+  } catch {
+    message("Could not open local storage. Please use a modern browser.");
+  }
+})();
+</script>
+</body>
+</html>
